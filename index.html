@@ -623,6 +623,7 @@
           <label class="field"><span>Ends</span><input name="end" type="time" required></label>
         </div>
         <label class="field"><span>Venue</span><textarea name="venue" required placeholder="16 5th Avenue, Lekki Penninsula II, Lekki 106104, Lagos, Nigeria"></textarea></label>
+        <label class="field"><span>Event link</span><input name="eventUrl" type="text" inputmode="url" required placeholder="https://tix.africa/events/unplug" autocomplete="off"></label>
         <label class="field"><span>Ticket type</span>
           <select name="type" id="ticket-type">
             <option>Standard</option>
@@ -842,11 +843,30 @@
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
     }
 
+    function eventLink(value) {
+      const raw = String(value || "").trim();
+      if (!raw) return "";
+      const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+      try {
+        const url = new URL(withScheme);
+        if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+        if (!url.hostname.includes(".")) return "";
+        return url.href;
+      } catch (e) {
+        return "";
+      }
+    }
+
     function qrDataURL(text) {
       const qr = qrcode(0, "H");
       qr.addData(text);
       qr.make();
-      return qr.createDataURL(6, 0);
+      return qr.createDataURL(6, 4);
+    }
+
+    function ticketQr(ev) {
+      const link = eventLink(ev.eventUrl);
+      return link ? qrDataURL(link) : "";
     }
 
     function generatedPoster(title) {
@@ -930,7 +950,7 @@
       const shortType = esc(ev.type.split(" / ")[0]);
       const no = esc(ev.ticketNo);
       const order = esc(ev.orderNo || "");
-      const qr = qrDataURL(`${ev.orderNo}|${ev.ticketNo}|${ev.title}|${ev.email}`);
+      const qr = ticketQr(ev);
       const remove = opts.remove ? `<button class="remove" type="button" id="remove-ticket">Remove ticket</button>` : "";
       return `
         <header class="hero">
@@ -1017,9 +1037,9 @@
           canvas.height = img.height;
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0);
-          ctx.font = "800 36px Arial, sans-serif";
-          const boxW = ctx.measureText("tix").width + 18;
-          const boxH = 32;
+          const boxH = Math.max(18, Math.round(canvas.height * 0.12));
+          ctx.font = `800 ${Math.round(boxH * 0.72)}px Arial, sans-serif`;
+          const boxW = ctx.measureText("tix").width + Math.round(boxH * 0.55);
           const x = (canvas.width - boxW) / 2;
           const y = (canvas.height - boxH) / 2;
           ctx.fillStyle = "#ffffff";
@@ -1088,9 +1108,11 @@
       const shortType = esc(ev.type.split(" / ")[0]);
       const no = esc(ev.ticketNo);
       const order = esc(ev.orderNo || "");
+      const qrSource = ticketQr(ev);
+      if (!qrSource) throw new Error("Add an event link before sending this ticket.");
       const [bag, qr, barcode] = await Promise.all([
         svgToPng(bagSVG(), 180, 168),
-        qrWithMark(qrDataURL(`${ev.orderNo}|${ev.ticketNo}|${ev.title}|${ev.email}`)),
+        qrWithMark(qrSource),
         svgToPng(BARCODE, 32, 118)
       ]);
       const scan = scanLabelPng();
@@ -1451,6 +1473,7 @@
       form.start.value = timeInLagos(ev.start);
       form.end.value = timeInLagos(ev.end);
       form.venue.value = ev.venue;
+      form.eventUrl.value = ev.eventUrl || "";
       setTicketType(ev.type);
       form.qty.value = ev.qty;
       $("create-title").textContent = "Edit ticket";
@@ -1614,6 +1637,11 @@
         error.textContent = "Add the event, attendee, email, and venue.";
         return;
       }
+      const link = eventLink(data.eventUrl);
+      if (!link) {
+        error.textContent = "Add a full event link, such as https://tix.africa/events/unplug.";
+        return;
+      }
       if (!validEmail(data.email)) {
         error.textContent = "Enter a valid email address.";
         return;
@@ -1639,6 +1667,7 @@
         start: start.toISOString(),
         end: end.toISOString(),
         venue: data.venue.trim(),
+        eventUrl: link,
         type: chosenType(data) || "Standard",
         qty: Math.max(1, Number(data.qty) || 1),
         orderNo: existing ? existing.orderNo : orderNo(data.title, data.date),
