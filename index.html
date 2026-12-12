@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Tickets · tix.africa</title>
+  <style>
+    :root {
+      --orange: #FC6435;
+      --ink: #141414;
+      --muted: #8A8A8A;
+      --line: #EFEFEF;
+      --cream: #FEF3ED;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: #ececec;
+      color: var(--ink);
+      font-family: Avenir, "Avenir Next", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea { font-family: inherit; }
+
+    .phone {
+      width: min(100%, 430px);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.06);
+    }
+
+    .view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    .view.on { display: flex; }
+
+    /* header */
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px 6px;
+      flex: none;
+    }
+
+    .top h1 {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    .icon-row { display: flex; align-items: center; gap: 16px; position: relative; }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: #1a1a1a;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .icon-btn svg { width: 24px; height: 24px; display: block; }
+
+    .icon-btn.plus {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--orange);
+      color: #fff;
+    }
+
+    .menu {
+      position: absolute;
+      top: 36px;
+      right: 0;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+      padding: 6px;
+      min-width: 160px;
+      z-index: 5;
+    }
+
+    .menu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .menu button.on, .menu button:hover { background: #fff4f0; color: var(--orange); }
+
+    .tabs {
+      display: flex;
+      gap: 22px;
+      padding: 8px 20px 0;
+      border-bottom: 1px solid var(--line);
+      flex: none;
+    }
+
+    .tab {
+      border: 0;
+      background: none;
+      padding: 10px 0 12px;
+      font-size: 17px;
+      font-weight: 600;
+      color: #A0A0A0;
+      cursor: pointer;
+    }
+
+    .tab.on {
+      color: var(--orange);
+      font-weight: 700;
+      box-shadow: inset 0 -3px 0 var(--orange);
+    }
+
+    .search-bar {
+      display: none;
+      padding: 8px 20px 0;
+    }
+
+    .search-bar.on { display: block; }
+
+    .search-bar input {
+      width: 100%;
+      border: 0;
+      background: #f5f5f5;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 16px;
+    }
+
+    .scroller {
+      flex: 1;
+      overflow: auto;
+      padding: 14px 0 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* event card */
+    .card {
+      padding: 6px 16px 18px;
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+      display: block;
+    }
+
+    .card-visual { position: relative; }
+
+    .rails {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 10px;
+      height: 228px;
+      background: var(--orange);
+      border-radius: 2px;
+    }
+
+    .poster {
+      position: relative;
+      display: block;
+      width: calc(100% - 22px);
+      height: 268px;
+      margin: 0 auto;
+      object-fit: cover;
+      background: #1a1a1a;
+    }
+
+    .info {
+      position: relative;
+      margin: -86px 8px 0;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(16, 16, 16, 0.1);
+      padding: 15px 16px 14px;
+    }
+
+    .qty {
+      margin: 0;
+      color: #7A7A7A;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .info h2 {
+      margin: 3px 0 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: #161616;
+    }
+
+    .when, .where {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.35;
+    }
+
+    .ends {
+      margin: 5px 0 0;
+      color: var(--orange);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .ends.done { color: var(--muted); }
+
+    .empty {
+      padding: 72px 28px;
+      text-align: center;
+    }
+
+    .empty p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .plain {
+      padding: 48px 28px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    .plain strong { display: block; color: var(--ink); font-size: 20px; margin-bottom: 8px; }
+
+    /* tab bar */
+    .tabbar {
+      flex: none;
+      background: #fff;
+      border-top: 1px solid #f2f2f2;
+      padding: 8px 6px 6px;
+    }
+
+    .phone[data-screen="create"] .tabbar,
+    .phone[data-screen="pass"] .tabbar { display: none; }
+
+    .tabs-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .nav-btn {
+      border: 0;
+      background: none;
+      color: #C5C5C5;
+      padding: 4px 0 2px;
+      cursor: pointer;
+    }
+
+    .nav-btn svg { width: 26px; height: 26px; display: block; margin: 0 auto 3px; }
+    .nav-btn span { display: block; font-size: 11px; font-weight: 600; }
+    .nav-btn.on { color: #111; }
+
+    .home-bar {
+      width: 134px;
+      height: 5px;
+      border-radius: 3px;
+      background: #111;
+      margin: 8px auto 6px;
+    }
+
+    /* create */
+    .subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      flex: none;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .subbar strong { font-size: 17px; font-weight: 700; }
+
+    .back, .text-btn {
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .text-btn { color: var(--orange); }
+
+    .form {
+      flex: 1;
+      overflow: auto;
+      padding: 18px 0 24px;
+    }
+
+    .field { display: block; margin: 0 20px 16px; }
+    .field span {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .field input, .field textarea {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid #ececec;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 650;
+      padding: 8px 0;
+      color: var(--ink);
+      border-radius: 0;
+    }
+
+    .field textarea { resize: vertical; min-height: 64px; }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 0 20px 16px;
+    }
+
+    .row .field { margin: 0; }
+
+    .upload {
+      margin: 4px 20px 18px;
+      border: 1px dashed #e0e0e0;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: block;
+    }
+
+    .upload img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      border-radius: 8px;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .upload input { display: none; }
+
+    .save {
+      display: block;
+      width: calc(100% - 40px);
+      margin: 8px 20px 0;
+      background: var(--orange);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 14px;
+      cursor: pointer;
+    }
+
+    .save:disabled, .text-btn:disabled { opacity: 0.65; cursor: default; }
+
+    .save.ghost {
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid #e6e6e6;
+    }
+
+    .error {
+      margin: 0 20px 8px;
+      color: #d92d20;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 0;
+    }
+
+    /* sheet */
+    .backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .backdrop[hidden] { display: none; }
+
+    .sheet {
+      width: 100%;
+      background: #fff;
+      border-radius: 18px 18px 0 0;
+      padding: 20px 20px 28px;
+    }
+
+    .sheet h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .sheet p {
+      margin: 8px 0 16px;
+      color: #444;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+
+    .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .sheet-actions .save { width: 100%; margin: 0; }
+
+    /* ticket pass */
+    .pass-scroll {
+      flex: 1;
+      overflow: auto;
+      background: var(--cream);
+    }
+  </style>
+  <style id="pass-css">
+    .pass-root {
+      background: #FEF3ED;
+      color: #141414;
+      font-family: Avenir, "Avenir Next", Arial, sans-serif;
+    }
+    .pass-root .hero { background: #1D1D1D; padding: 20px 14px 14px; text-align: center; }
+    .pass-root .logo { width: 108px; height: auto; display: block; margin: 0 auto; }
+    .pass-root .hero-card { margin-top: 16px; background: #111; border-radius: 20px; padding: 20px 14px 18px; }
+    .pass-root .bag { width: 118px; margin: 0 auto 10px; }
+    .pass-root .bag svg { display: block; width: 100%; height: auto; }
+    .pass-root h1 { margin: 0; color: #fff; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+    .pass-root .sub { margin: 8px 0 0; color: #fff; font-size: 14px; font-weight: 500; line-height: 1.35; }
+    .pass-root .sub em { color: #FC6435; font-style: normal; font-weight: 650; }
+    .pass-root .sheet { padding: 12px 12px 20px; }
+    .pass-root .ticket { position: relative; background: #fff; border-radius: 16px; box-shadow: 0 10px 28px rgba(80, 40, 20, 0.05); }
+    .pass-root .ticket-top { padding: 16px 14px 10px; }
+    .pass-root .kicker, .pass-root .label { color: #8E8E8E; font-size: 12px; font-weight: 500; margin: 0 0 3px; }
+    .pass-root .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .pass-root .event-title {
+      margin: 0; color: #111; font-size: 18px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05;
+      background-image: linear-gradient(90deg, #FF6A24 0%, #FF8C38 48%, #FFC56E 100%);
+      background-repeat: no-repeat; background-size: 100% 0.42em; background-position: center 100%;
+      padding: 0 0.08em 0.28em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    }
+    .pass-root .badge {
+      flex: none; display: inline-flex; align-items: center; gap: 4px;
+      background: #D8F8E4; color: #16A34A; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+      padding: 5px 7px; border-radius: 7px;
+    }
+    .pass-root .badge svg { width: 12px; height: 12px; }
+    .pass-root .block { margin-top: 14px; }
+    .pass-root .value { margin: 0; color: #161616; font-size: 14px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
+    .pass-root .grid-3 { display: grid; grid-template-columns: 1.15fr 0.9fr 1fr; gap: 8px; margin-top: 14px; }
+    .pass-root .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-top: 14px; }
+    .pass-root .perf { position: relative; height: 22px; }
+    .pass-root .perf .rule {
+      position: absolute; left: 14px; right: 14px; top: 50%; height: 1.5px;
+      background-image: repeating-linear-gradient(90deg, #D2D2D2 0 7px, transparent 7px 12px);
+    }
+    .pass-root .notch {
+      position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -9px;
+      background: #FEF3ED; border-radius: 50%;
+    }
+    .pass-root .notch.left { left: -9px; }
+    .pass-root .notch.right { right: -9px; }
+    .pass-root .stub { display: grid; grid-template-columns: 0.95fr 1.55fr 0.95fr; gap: 6px; padding: 2px 12px 14px; align-items: center; }
+    .pass-root .stub-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .pass-root .stub .label { font-size: 10px; }
+    .pass-root .stub .value { font-size: 12px; }
+    .pass-root .scan { display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .pass-root .qr-wrap { position: relative; width: 118px; flex: none; }
+    .pass-root .qr-wrap img { display: block; width: 100%; height: auto; }
+    .pass-root .qr-mark {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      background: #fff; border-radius: 4px; padding: 2px 5px 1px;
+      font-weight: 800; font-size: 13px; letter-spacing: -0.04em; line-height: 1;
+    }
+    .pass-root .barcode { width: 12px; height: 118px; flex: none; }
+    .pass-root .barcode svg { width: 100%; height: 100%; display: block; }
+    .pass-root .scan-slot { position: relative; width: 14px; height: 118px; flex: none; }
+    .pass-root .scan-slot span {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
+      white-space: nowrap; font-size: 8px; font-weight: 600; letter-spacing: 0.14em; color: #9A9A9A;
+    }
+    .pass-root .stub-right {
+      padding-left: 8px;
+      background-image: repeating-linear-gradient(#D2D2D2 0 6px, transparent 6px 11px);
+      background-size: 1.5px 100%; background-repeat: no-repeat; background-position: left center;
+    }
+    .pass-root .note {
+      margin-top: 12px; border: 1px solid #E8D6CC; border-radius: 14px; background: #FFF9F6;
+      text-align: center; padding: 12px 12px 13px;
+    }
+    .pass-root .note strong { display: block; font-size: 15px; font-weight: 800; }
+    .pass-root .note p { margin: 4px 0 0; color: #8A8A8A; font-size: 12px; font-weight: 500; line-height: 1.4; }
+    .pass-root .remove {
+      display: block; margin: 14px auto 4px; border: 0; background: none; color: #b0b0b0;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone" id="phone" data-screen="main">
+    <section class="view on" id="view-main">
+      <header class="top">
+        <h1 id="screen-title">Tickets</h1>
+        <div class="icon-row" id="ticket-tools">
+          <button class="icon-btn plus" id="create-btn" type="button" aria-label="Create ticket">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button class="icon-btn" id="search-btn" type="button" aria-label="Search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+          </button>
+          <button class="icon-btn" id="filter-btn" type="button" aria-label="Sort">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M7 12h10M10 17h4"/><circle cx="8" cy="7" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="17" r="1.6" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <div class="menu" id="sort-menu" hidden>
+            <button type="button" data-sort="soon">Ending soon</button>
+            <button type="button" data-sort="latest">Latest first</button>
+          </div>
+        </div>
+      </header>
+      <div class="tabs" id="segments">
+        <button class="tab on" type="button" data-segment="upcoming">Upcoming</button>
+        <button class="tab" type="button" data-segment="past">Past</button>
+      </div>
+      <div class="search-bar" id="search-bar">
+        <input id="search-input" type="search" placeholder="Search tickets" autocomplete="off">
+      </div>
+      <div class="scroller" id="list"></div>
+    </section>
+
+    <section class="view" id="view-create">
+      <header class="subbar">
+        <button class="back" type="button" id="create-back" aria-label="Back">‹</button>
+        <strong>New ticket</strong>
+        <span style="width:24px"></span>
+      </header>
+      <form class="form" id="create-form">
+        <label class="field"><span>Event title</span><input name="title" required placeholder="Unplug &amp; Reset with Coach Hope"></label>
+        <label class="field"><span>Attendee name</span><input name="attendee" required placeholder="Ayo" autocomplete="name"></label>
+        <label class="field"><span>Email</span><input name="email" type="email" required placeholder="ayo@email.com" autocomplete="email"></label>
+        <div class="row">
+          <label class="field"><span>Date</span><input name="date" type="date" required></label>
+          <label class="field"><span>Doors open</span><input name="doors" type="time" required></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>Starts</span><input name="start" type="time" required></label>
+          <label class="field"><span>Ends</span><input name="end" type="time" required></label>
+        </div>
+        <label class="field"><span>Venue</span><textarea name="venue" required placeholder="16 5th Avenue, Lekki Penninsula II, Lekki 106104, Lagos, Nigeria"></textarea></label>
+        <label class="field"><span>Ticket type</span><input name="type" value="General Admission / Regular"></label>
+        <label class="field"><span>Quantity</span><input name="qty" type="number" min="1" value="1" required></label>
+        <label class="upload" id="upload">
+          <img id="poster-preview" alt="" hidden>
+          <span id="upload-label">Add event image</span>
+          <input name="poster" type="file" accept="image/*">
+        </label>
+        <p class="error" id="form-error"></p>
+        <button class="save" type="submit">Save</button>
+      </form>
+    </section>
+
+    <section class="view" id="view-pass">
+      <header class="subbar">
+        <button class="back" type="button" id="pass-back" aria-label="Back">‹</button>
+        <strong>Ticket</strong>
+        <button class="text-btn" type="button" id="pass-send">Send</button>
+      </header>
+      <div class="pass-scroll" id="pass-scroll"></div>
+    </section>
+
+    <nav class="tabbar">
+      <div class="tabs-nav">
+        <button class="nav-btn" type="button" data-tab="discover">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5"/></svg>
+          <span>Discover</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+          <span>Search</span>
+        </button>
+        <button class="nav-btn on" type="button" data-tab="tickets">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h8A2.5 2.5 0 0 1 17 7.5V9a1.5 1.5 0 0 0 0 3v1.5A2.5 2.5 0 0 1 14.5 16h-8A2.5 2.5 0 0 1 4 13.5V12a1.5 1.5 0 0 0 0-3V7.5z"/><path d="M9 6h8.2A2.8 2.8 0 0 1 20 8.8V10a1.2 1.2 0 0 0 0 2.4v1.2A2.8 2.8 0 0 1 17.2 16.4H11" opacity=".35"/></svg>
+          <span>Tickets</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="profile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19.2a6.5 6.5 0 0 1 13 0"/></svg>
+          <span>Profile</span>
+        </button>
+      </div>
+      <div class="home-bar"></div>
+    </nav>
+
+    <div class="backdrop" id="backdrop" hidden>
+      <div class="sheet" role="dialog" aria-labelledby="sheet-title">
+        <h2 id="sheet-title">Saved to Upcoming</h2>
+        <p id="sheet-copy"></p>
+        <div class="sheet-actions">
+          <button class="save ghost" type="button" id="sheet-view">View ticket</button>
+          <button class="save" type="button" id="sheet-send">Send email</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/qrcode.min.js"></script>
+  <script src="assets/logo-data.js"></script>
+  <script>
+    const KEY = "tix.events.v1";
+    const TZ = "Africa/Lagos";
+
+    const state = {
+      tab: "tickets",
+      segment: "upcoming",
+      sort: "soon",
+      query: "",
+      screen: "main",
+      activeId: null,
+      poster: ""
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(KEY) || "[]"); }
+      catch (e) { return []; }
+    }
+
+    function saveAll(events) {
+      localStorage.setItem(KEY, JSON.stringify(events));
+    }
+
+    function uid() {
+      try { return crypto.randomUUID(); }
+      catch (e) { return `tix-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+    }
+
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function firstName(name) {
+      return String(name || "").trim().split(/\s+/)[0] || "there";
+    }
+
+    function combine(date, time) {
+      return new Date(`${date}T${time}:00`);
+    }
+
+    function listWhen(iso) {
+      const d = new Date(iso);
+      const date = new Intl.DateTimeFormat("en-US", {
+        weekday: "short", month: "short", day: "numeric", timeZone: TZ
+      }).format(d);
+      const time = new Intl.DateTimeFormat("en-US", {
+        hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ
+      }).format(d).replace(/\s/g, "");
+      return `${date} ${time} WAT`;
+    }
+
+    function passDate(iso) {
+      return new Intl.DateTimeFormat("en-GB", {
+        weekday: "long", day: "numeric", month: "long", timeZone: TZ
+      }).format(new Date(iso));
+    }
+
+    function clock(dateStr, timeStr) {
+      return new Intl.DateTimeFormat("en-US", {
+        hour: "2-digit", minute: "2-digit", hour12: true, timeZone: TZ
+      }).format(combine(dateStr, timeStr));
+    }
+
+    function endsIn(iso) {
+      const ms = new Date(iso) - Date.now();
+      if (ms <= 0) return null;
+      const mins = Math.max(1, Math.round(ms / 60000));
+      const hours = Math.floor(mins / 60);
+      const days = Math.floor(hours / 24);
+      const unit = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+      if (days > 0) return `ends in ${unit(days, "day")}`;
+      if (hours > 0) {
+        const rem = mins % 60;
+        return rem ? `ends in ${unit(hours, "hour")}, ${unit(rem, "minute")}` : `ends in ${unit(hours, "hour")}`;
+      }
+      return `ends in ${unit(mins, "minute")}`;
+    }
+
+    function ticketNo(title, dateStr) {
+      const words = title.toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+      let code = (words[0] || "TIX").slice(0, 3);
+      if (code.length < 3 && words[1]) code = (code + words[1]).slice(0, 3);
+      code = code.padEnd(3, "X");
+      const [, m, d] = dateStr.split("-");
+      const rand = String(Math.floor(100 + Math.random() * 900));
+      return `TIX-${code}-${m}${d}-${rand}`;
+    }
+
+    function qrDataURL(text) {
+      const qr = qrcode(0, "H");
+      qr.addData(text);
+      qr.make();
+      return qr.createDataURL(6, 0);
+    }
+
+    function generatedPoster(title) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 900;
+      const g = canvas.getContext("2d");
+      const grd = g.createLinearGradient(0, 0, 800, 900);
+      grd.addColorStop(0, "#3a1810");
+      grd.addColorStop(1, "#111111");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 800, 900);
+      g.fillStyle = "#FC6435";
+      g.font = "700 28px Avenir, sans-serif";
+      g.fillText("tix.africa", 48, 90);
+      g.fillStyle = "#ffffff";
+      g.font = "800 62px Avenir, sans-serif";
+      const words = title.split(/\s+/);
+      let line = "";
+      let y = 420;
+      words.forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (g.measureText(next).width > 700) {
+          g.fillText(line, 48, y);
+          line = word;
+          y += 74;
+        } else {
+          line = next;
+        }
+      });
+      g.fillText(line, 48, y);
+      return canvas.toDataURL("image/jpeg", 0.82);
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 900;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.72));
+        };
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    function bagSVG() {
+      const logo = window.TIX_LOGO;
+      return `<svg viewBox="0 0 180 168" aria-hidden="true">
+        <defs><filter id="toWhite" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter></defs>
+        <rect x="86" y="8" width="24" height="40" rx="2" fill="#F6E7A2" transform="rotate(7 98 28)"/>
+        <rect x="34" y="22" width="42" height="52" rx="2.5" fill="#F7B496" transform="rotate(-18 55 48)"/>
+        <rect x="58" y="6" width="40" height="58" rx="2.5" fill="#F8C6B6" transform="rotate(-2 78 35)"/>
+        <rect x="98" y="10" width="36" height="52" rx="2.5" fill="#C5DCF2" transform="rotate(14 116 36)"/>
+        <path d="M62 70C62 36 92 34 92 70" stroke="#161616" stroke-width="4.4" stroke-linecap="round" fill="none"/>
+        <path d="M100 68C100 32 134 32 134 68" stroke="#161616" stroke-width="4.4" stroke-linecap="round" fill="none"/>
+        <path d="M124 66L150 78L140 146L116 136Z" fill="#E04420"/>
+        <path d="M32 70L124 62L116 142L44 152Z" fill="#FC6435"/>
+        <path d="M32 70L124 62L128 72L38 80Z" fill="#E4451E"/>
+        <path d="M42 76L118 70L114 84L48 90Z" fill="#D13C18"/>
+        <rect x="140" y="104" width="14" height="8" rx="1.2" fill="#74C486" transform="rotate(14 147 108)"/>
+        <path d="M28 124L38 110L48 124L62 134L48 144L38 160L28 144L16 134Z" fill="#FDD42E"/>
+        <image href="${logo}" x="48" y="100" width="50" height="10.4" filter="url(#toWhite)"/>
+      </svg>`;
+    }
+
+    const BARCODE = `<svg viewBox="0 0 32 100" preserveAspectRatio="none"><rect x="0" y="0" width="2" height="100" fill="#111"/><rect x="3" y="0" width="1" height="100" fill="#111"/><rect x="5" y="0" width="3" height="100" fill="#111"/><rect x="9" y="0" width="1" height="100" fill="#111"/><rect x="12" y="0" width="2" height="100" fill="#111"/><rect x="15" y="0" width="1" height="100" fill="#111"/><rect x="17" y="0" width="4" height="100" fill="#111"/><rect x="22" y="0" width="1" height="100" fill="#111"/><rect x="24" y="0" width="2" height="100" fill="#111"/><rect x="28" y="0" width="1" height="100" fill="#111"/><rect x="30" y="0" width="2" height="100" fill="#111"/></svg>`;
+
+    function ticketMarkup(ev, opts = {}) {
+      const name = firstName(ev.attendee);
+      const title = esc(ev.title.toUpperCase());
+      const when = esc(passDate(ev.start));
+      const doors = esc(clock(ev.date, ev.doors));
+      const venue = esc(ev.venue);
+      const type = esc(ev.type);
+      const shortType = esc(ev.type.split(" / ")[0]);
+      const no = esc(ev.ticketNo);
+      const qr = qrDataURL(`${ev.ticketNo}|${ev.title}|${ev.email}`);
+      const remove = opts.remove ? `<button class="remove" type="button" id="remove-ticket">Remove ticket</button>` : "";
+      return `
+        <header class="hero">
+          <img class="logo" src="${window.TIX_LOGO}" alt="tix.africa">
+          <div class="hero-card">
+            <div class="bag">${bagSVG()}</div>
+            <h1>${esc(name)}, you’re in!</h1>
+            <p class="sub">Your tickets for <em>${title}</em> are confirmed.</p>
+          </div>
+        </header>
+        <main class="sheet">
+          <article class="ticket">
+            <div class="ticket-top">
+              <p class="kicker">Event Title</p>
+              <div class="title-row">
+                <h2 class="event-title">${title}</h2>
+                <span class="badge"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#22C55E"/><path d="M4.6 8.15 L7 10.45 L11.5 5.7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>CONFIRMED</span>
+              </div>
+              <div class="block"><p class="label">Attendee</p><p class="value">${esc(ev.attendee)}</p></div>
+              <div class="grid-3">
+                <div><p class="label">Date</p><p class="value">${when}</p></div>
+                <div><p class="label">Doors Open</p><p class="value">${doors}</p></div>
+                <div><p class="label">Venue</p><p class="value">${venue}</p></div>
+              </div>
+              <div class="grid-2">
+                <div><p class="label">Ticket Type</p><p class="value">${type}</p></div>
+                <div><p class="label">Status</p><p class="value">No. ${no}</p></div>
+              </div>
+            </div>
+            <div class="perf" aria-hidden="true"><span class="notch left"></span><span class="rule"></span><span class="notch right"></span></div>
+            <div class="stub">
+              <div class="stub-col">
+                <div><p class="label">Attendee</p><p class="value">${esc(ev.attendee)}</p></div>
+                <div><p class="label">Date</p><p class="value">${when}</p></div>
+                <div><p class="label">Ticket Type</p><p class="value">${shortType}</p></div>
+              </div>
+              <div class="scan">
+                <div class="qr-wrap"><img src="${qr}" alt="Ticket QR code"><span class="qr-mark">tix</span></div>
+                <div class="barcode" aria-hidden="true">${BARCODE}</div>
+                <div class="scan-slot"><span>SCAN FOR ENTRY</span></div>
+              </div>
+              <div class="stub-col stub-right">
+                <div><p class="label">Attendee</p><p class="value">${esc(ev.attendee)}</p></div>
+                <div><p class="label">Time</p><p class="value">Doors Open ${doors}</p></div>
+                <div><p class="label">Ticket</p><p class="value">${no}</p></div>
+              </div>
+            </div>
+          </article>
+          <footer class="note"><strong>tix.africa</strong><p>Please arrive early. Present this pass on your mobile device at the entrance gates. Non-transferable.</p></footer>
+          ${remove}
+        </main>`;
+    }
+
+    function emailDocument(ev) {
+      const css = $("pass-css").textContent;
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tix: Your tickets for ${esc(ev.title)}</title><style>body{margin:0;background:#FEF3ED}${css}</style></head><body><div class="pass-root">${ticketMarkup(ev)}</div></body></html>`;
+    }
+
+    async function sendEmail(ev, button) {
+      const label = button ? button.textContent : "Send email";
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Sending…";
+      }
+      try {
+        const res = await fetch("/api/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to: ev.email,
+            subject: `Tix: Your tickets for ${ev.title}`,
+            html: emailDocument(ev)
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not send the email.");
+        if (!$("backdrop").hidden) {
+          $("sheet-title").textContent = "Email sent";
+          $("sheet-copy").textContent = `Confirmation sent to ${ev.email}.`;
+        }
+        if (button) button.textContent = "Sent";
+      } catch (err) {
+        const offline = err.message === "Failed to fetch";
+        const message = offline
+          ? "Open the deployed site, or run node server.mjs locally. Opening this file directly cannot reach Resend."
+          : err.message;
+        if (!$("backdrop").hidden) {
+          $("sheet-title").textContent = "Email not sent";
+          $("sheet-copy").textContent = message;
+        } else {
+          button.title = message;
+        }
+        if (button) {
+          button.disabled = false;
+          button.textContent = label;
+        }
+      }
+    }
+
+    function visibleEvents() {
+      const now = Date.now();
+      let events = load();
+      if (state.tab === "tickets") {
+        events = events.filter((ev) => state.segment === "past" ? new Date(ev.end) <= now : new Date(ev.end) > now);
+      }
+      const q = state.query.trim().toLowerCase();
+      if (q && (state.tab === "tickets" || state.tab === "search")) {
+        events = events.filter((ev) => `${ev.title} ${ev.venue} ${ev.attendee} ${ev.email}`.toLowerCase().includes(q));
+      }
+      events.sort((a, b) => {
+        const diff = new Date(a.end) - new Date(b.end);
+        return state.sort === "latest" ? -diff : diff;
+      });
+      if (state.segment === "past" && state.sort === "soon") events.reverse();
+      return events;
+    }
+
+    function cardHTML(ev) {
+      const qty = Number(ev.qty) || 1;
+      const ending = endsIn(ev.end);
+      const countdown = ending
+        ? `<p class="ends">${esc(ending)}</p>`
+        : `<p class="ends done">Ended</p>`;
+      return `<button class="card" type="button" data-id="${esc(ev.id)}">
+        <div class="card-visual">
+          <div class="rails"></div>
+          <img class="poster" src="${ev.poster}" alt="">
+          <div class="info">
+            <p class="qty">${qty}x ticket${qty === 1 ? "" : "s"}</p>
+            <h2>${esc(ev.title)}</h2>
+            <p class="when">${esc(listWhen(ev.start))}</p>
+            ${countdown}
+            <p class="where">${esc(ev.venue)}</p>
+          </div>
+        </div>
+      </button>`;
+    }
+
+    function render() {
+      const phone = $("phone");
+      phone.dataset.screen = state.screen;
+      document.querySelectorAll(".view").forEach((el) => el.classList.remove("on"));
+      $(state.screen === "main" ? "view-main" : state.screen === "create" ? "view-create" : "view-pass").classList.add("on");
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.classList.toggle("on", btn.dataset.tab === state.tab);
+      });
+
+      const titles = { tickets: "Tickets", discover: "Discover", search: "Search", profile: "Profile" };
+      $("screen-title").textContent = titles[state.tab];
+      $("ticket-tools").style.display = state.tab === "tickets" ? "flex" : "none";
+      $("segments").style.display = state.tab === "tickets" ? "flex" : "none";
+      $("search-bar").classList.toggle("on", state.tab === "search" || (state.tab === "tickets" && $("search-bar").classList.contains("on") && state.query));
+
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.classList.toggle("on", tab.dataset.segment === state.segment);
+      });
+      document.querySelectorAll("#sort-menu button").forEach((btn) => {
+        btn.classList.toggle("on", btn.dataset.sort === state.sort);
+      });
+
+      if (state.screen === "pass" && state.activeId) {
+        const ev = load().find((item) => item.id === state.activeId);
+        $("pass-scroll").innerHTML = ev ? `<div class="pass-root">${ticketMarkup(ev, { remove: true })}</div>` : "";
+        const remove = $("remove-ticket");
+        if (remove) remove.onclick = () => removeEvent(ev.id);
+        return;
+      }
+
+      if (state.screen !== "main") return;
+
+      const list = $("list");
+      const top = list.scrollTop;
+      if (state.tab === "discover") {
+        list.innerHTML = `<div class="plain"><strong>Discover</strong>Events you can attend will show up here. Tickets you create stay under Tickets.</div>`;
+      } else if (state.tab === "profile") {
+        const events = load();
+        list.innerHTML = `<div class="plain"><strong>Profile</strong>Tickets you create are saved on this device.<br>${events.length} ticket${events.length === 1 ? "" : "s"} saved.</div>`;
+      } else if (state.tab === "search") {
+        const events = state.query.trim() ? visibleEvents() : [];
+        list.innerHTML = state.query.trim()
+          ? (events.map(cardHTML).join("") || `<div class="empty"><p>No tickets match that search.</p></div>`)
+          : `<div class="plain"><strong>Search</strong>Find a ticket by event, attendee, or venue.</div>`;
+      } else {
+        const events = visibleEvents();
+        if (!events.length) {
+          const label = state.segment === "past" ? "No past tickets" : "No upcoming tickets";
+          list.innerHTML = `<div class="empty"><p>${label}</p>${state.segment === "upcoming" ? `<button class="save" type="button" id="empty-create">Create a ticket</button>` : ""}</div>`;
+          const empty = $("empty-create");
+          if (empty) empty.onclick = openCreate;
+        } else {
+          list.innerHTML = events.map(cardHTML).join("");
+        }
+      }
+      list.scrollTop = top;
+    }
+
+    function showMain() {
+      state.screen = "main";
+      render();
+    }
+
+    function openCreate() {
+      const form = $("create-form");
+      form.reset();
+      state.poster = "";
+      $("poster-preview").hidden = true;
+      $("upload-label").textContent = "Add event image";
+      $("form-error").textContent = "";
+      const today = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      form.date.value = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+      form.doors.value = "18:00";
+      form.start.value = "19:00";
+      form.end.value = "23:00";
+      form.type.value = "General Admission / Regular";
+      form.qty.value = "1";
+      state.screen = "create";
+      render();
+    }
+
+    function openPass(id) {
+      state.activeId = id;
+      state.screen = "pass";
+      $("backdrop").hidden = true;
+      render();
+    }
+
+    function removeEvent(id) {
+      saveAll(load().filter((ev) => ev.id !== id));
+      state.activeId = null;
+      showMain();
+    }
+
+    function findEvent(id) {
+      return load().find((ev) => ev.id === id);
+    }
+
+    $("create-btn").onclick = openCreate;
+    $("create-back").onclick = showMain;
+    $("pass-back").onclick = showMain;
+    $("pass-send").onclick = () => {
+      const ev = findEvent(state.activeId);
+      if (ev) sendEmail(ev, $("pass-send"));
+    };
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.onclick = () => {
+        state.tab = btn.dataset.tab;
+        state.screen = "main";
+        if (state.tab === "search") {
+          $("search-bar").classList.add("on");
+          render();
+          $("search-input").focus();
+          return;
+        }
+        render();
+      };
+    });
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.onclick = () => {
+        state.segment = tab.dataset.segment;
+        render();
+      };
+    });
+
+    $("search-btn").onclick = () => {
+      const bar = $("search-bar");
+      bar.classList.toggle("on");
+      if (bar.classList.contains("on")) $("search-input").focus();
+      else {
+        state.query = "";
+        $("search-input").value = "";
+        render();
+      }
+    };
+
+    $("search-input").oninput = (event) => {
+      state.query = event.target.value;
+      render();
+    };
+
+    $("filter-btn").onclick = () => {
+      $("sort-menu").hidden = !$("sort-menu").hidden;
+    };
+
+    $("sort-menu").onclick = (event) => {
+      const sort = event.target.dataset.sort;
+      if (!sort) return;
+      state.sort = sort;
+      $("sort-menu").hidden = true;
+      render();
+    };
+
+    $("list").onclick = (event) => {
+      const card = event.target.closest(".card");
+      if (!card) return;
+      openPass(card.dataset.id);
+    };
+
+    $("create-form").poster.onchange = async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      state.poster = await compressImage(file);
+      const preview = $("poster-preview");
+      preview.src = state.poster;
+      preview.hidden = false;
+      $("upload-label").textContent = "Change image";
+    };
+
+    $("create-form").onsubmit = (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const data = Object.fromEntries(new FormData(form).entries());
+      const error = $("form-error");
+      if (!data.title.trim() || !data.attendee.trim() || !data.email.trim() || !data.venue.trim()) {
+        error.textContent = "Add the event, attendee, email, and venue.";
+        return;
+      }
+      if (!data.email.includes("@")) {
+        error.textContent = "Enter a valid email address.";
+        return;
+      }
+      const start = combine(data.date, data.start);
+      const end = combine(data.date, data.end);
+      if (!(start < end)) {
+        error.textContent = "End time has to be after the start time.";
+        return;
+      }
+      const ev = {
+        id: uid(),
+        title: data.title.trim(),
+        attendee: data.attendee.trim(),
+        email: data.email.trim(),
+        date: data.date,
+        doors: data.doors,
+        start: start.toISOString(),
+        end: end.toISOString(),
+        venue: data.venue.trim(),
+        type: data.type.trim() || "General Admission",
+        qty: Math.max(1, Number(data.qty) || 1),
+        ticketNo: ticketNo(data.title, data.date),
+        poster: state.poster || generatedPoster(data.title.trim())
+      };
+      const events = load();
+      events.push(ev);
+      try {
+        saveAll(events);
+      } catch (err) {
+        ev.poster = generatedPoster(ev.title);
+        events[events.length - 1] = ev;
+        saveAll(events);
+      }
+      state.segment = "upcoming";
+      state.tab = "tickets";
+      state.activeId = ev.id;
+      state.screen = "main";
+      $("sheet-title").textContent = "Saved to Upcoming";
+      $("sheet-copy").textContent = `Send the confirmation for ${ev.attendee} to ${ev.email}.`;
+      $("sheet-send").disabled = false;
+      $("sheet-send").textContent = "Send email";
+      $("backdrop").hidden = false;
+      $("sheet-view").onclick = () => openPass(ev.id);
+      $("sheet-send").onclick = () => sendEmail(ev, $("sheet-send"));
+      render();
+    };
+
+    $("backdrop").onclick = (event) => {
+      if (event.target.id === "backdrop") $("backdrop").hidden = true;
+    };
+
+    render();
+    setInterval(() => {
+      if (state.screen === "main" && state.tab === "tickets") render();
+    }, 30000);
+  </script>
+</body>
+</html>
