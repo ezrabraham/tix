@@ -349,6 +349,8 @@
       padding: 18px 0 24px;
     }
 
+    [hidden] { display: none !important; }
+
     .field { display: block; margin: 0 20px 16px; }
     .field span {
       display: block;
@@ -358,7 +360,7 @@
       margin-bottom: 4px;
     }
 
-    .field input, .field textarea {
+    .field input, .field textarea, .field select {
       width: 100%;
       border: 0;
       border-bottom: 1px solid #ececec;
@@ -368,6 +370,15 @@
       padding: 8px 0;
       color: var(--ink);
       border-radius: 0;
+    }
+
+    .field select {
+      appearance: none;
+      padding-right: 22px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 L6 6.5 L11 1.5' fill='none' stroke='%23141414' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right center;
+      background-size: 12px 8px;
     }
 
     .field textarea { resize: vertical; min-height: 64px; }
@@ -612,7 +623,24 @@
           <label class="field"><span>Ends</span><input name="end" type="time" required></label>
         </div>
         <label class="field"><span>Venue</span><textarea name="venue" required placeholder="16 5th Avenue, Lekki Penninsula II, Lekki 106104, Lagos, Nigeria"></textarea></label>
-        <label class="field"><span>Ticket type</span><input name="type" value="General Admission / Regular"></label>
+        <label class="field"><span>Ticket type</span>
+          <select name="type" id="ticket-type">
+            <option>Standard</option>
+            <option>Regular</option>
+            <option>General Admission</option>
+            <option>VIP</option>
+            <option>VIP Experience</option>
+            <option>Gold Table</option>
+            <option>Silver Table</option>
+            <option>VVIP</option>
+            <option>Early Bird</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="field" id="custom-type-field" hidden>
+          <span>Custom ticket type</span>
+          <input name="customType" id="custom-type" placeholder="Write a ticket type">
+        </label>
         <label class="field"><span>Quantity</span><input name="qty" type="number" min="1" value="1" required></label>
         <label class="upload" id="upload">
           <img id="poster-preview" alt="" hidden>
@@ -668,10 +696,16 @@
       <div class="sheet" role="dialog" aria-labelledby="sheet-title">
         <h2 id="sheet-title">Saved to Upcoming</h2>
         <p id="sheet-copy"></p>
-        <label class="field" id="sheet-email-field" hidden>
-          <span>Send to</span>
-          <input id="sheet-email" type="email" autocomplete="email" placeholder="name@email.com">
-        </label>
+        <div id="sheet-recipient" hidden>
+          <label class="field" id="sheet-name-field">
+            <span>Name</span>
+            <input id="sheet-name" type="text" autocomplete="name" placeholder="Ayo">
+          </label>
+          <label class="field" id="sheet-email-field">
+            <span>Send to</span>
+            <input id="sheet-email" type="email" autocomplete="email" placeholder="name@email.com">
+          </label>
+        </div>
         <div class="sheet-actions" id="sheet-actions">
           <button class="save ghost" type="button" id="sheet-view">View ticket</button>
           <button class="save" type="button" id="sheet-send">Send email</button>
@@ -685,6 +719,7 @@
   <script>
     const KEY = "tix.events.v1";
     const TZ = "Africa/Lagos";
+    const TICKET_TYPES = ["Standard", "Regular", "General Admission", "VIP", "VIP Experience", "Gold Table", "Silver Table", "VVIP", "Early Bird"];
 
     const state = {
       tab: "tickets",
@@ -1158,27 +1193,48 @@
 </body></html>`;
     }
 
+    function setTicketType(value) {
+      const known = TICKET_TYPES.includes(value);
+      $("ticket-type").value = known ? value : "custom";
+      $("custom-type").value = known ? "" : (value || "");
+      $("custom-type-field").hidden = known;
+    }
+
+    function chosenType(data) {
+      if (data.type === "custom") return String(data.customType || "").trim();
+      return String(data.type || "").trim();
+    }
+
     function openSend(ev, options = {}) {
       const fresh = findEvent(ev.id) || ev;
       $("sheet-title").textContent = options.title || "Send ticket";
-      $("sheet-copy").textContent = options.copy || "Enter the address that should receive this pass. Each send creates a new order number and ticket number.";
-      $("sheet-email-field").hidden = false;
+      $("sheet-copy").textContent = options.copy || "Enter the name and address for this pass. Each send creates a new order number and ticket number.";
+      $("sheet-recipient").hidden = false;
+      $("sheet-name").value = fresh.attendee || "";
       $("sheet-email").value = fresh.email || "";
       $("sheet-actions").classList.toggle("single", !options.showView);
       $("sheet-view").hidden = !options.showView;
       $("sheet-view").textContent = "View ticket";
       $("sheet-send").disabled = false;
       $("sheet-send").textContent = "Send email";
-      $("sheet-send").onclick = () => sendEmail(fresh, $("sheet-send"), $("sheet-email").value);
+      $("sheet-send").onclick = () => sendEmail(fresh, $("sheet-send"), {
+        name: $("sheet-name").value,
+        to: $("sheet-email").value
+      });
       $("backdrop").hidden = false;
-      $("sheet-email").focus();
+      $("sheet-name").focus();
     }
 
-    async function sendEmail(ev, button, to) {
-      const recipient = String(to || "").trim();
+    async function sendEmail(ev, button, details) {
+      const recipientName = String(details.name || "").trim();
+      const recipient = String(details.to || "").trim();
+      $("sheet-recipient").hidden = false;
+      if (!recipientName) {
+        $("sheet-copy").textContent = "Enter the name that should appear on the pass.";
+        return;
+      }
       if (!validEmail(recipient)) {
         $("sheet-copy").textContent = "Enter a valid email address.";
-        $("sheet-email-field").hidden = false;
         return;
       }
       const label = button ? button.textContent : "Send email";
@@ -1197,14 +1253,14 @@
           body: JSON.stringify({
             to: recipient,
             subject: `Tix: Your tickets for ${ev.title}`,
-            html: await emailDocument(ev)
+            html: await emailDocument({ ...ev, attendee: recipientName, email: recipient })
           })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Could not send the email.");
         if (!$("backdrop").hidden) {
           $("sheet-title").textContent = "Email sent";
-          $("sheet-copy").textContent = `Confirmation sent to ${recipient}. Order ${ev.orderNo}. Ticket ${ev.ticketNo}.`;
+          $("sheet-copy").textContent = `Confirmation sent to ${recipientName} at ${recipient}. Order ${ev.orderNo}. Ticket ${ev.ticketNo}.`;
         }
         if (button) button.textContent = "Sent";
       } catch (err) {
@@ -1373,7 +1429,7 @@
       form.doors.value = "18:00";
       form.start.value = "19:00";
       form.end.value = "23:00";
-      form.type.value = "General Admission / Regular";
+      setTicketType("Standard");
       form.qty.value = "1";
       state.screen = "create";
       render();
@@ -1395,7 +1451,7 @@
       form.start.value = timeInLagos(ev.start);
       form.end.value = timeInLagos(ev.end);
       form.venue.value = ev.venue;
-      form.type.value = ev.type;
+      setTicketType(ev.type);
       form.qty.value = ev.qty;
       $("create-title").textContent = "Edit ticket";
       $("create-save").textContent = "Update";
@@ -1417,7 +1473,7 @@
     function confirmDelete(ev) {
       $("sheet-title").textContent = "Delete ticket";
       $("sheet-copy").textContent = `Delete ${ev.title} for ${ev.attendee}? This removes it from this device.`;
-      $("sheet-email-field").hidden = true;
+      $("sheet-recipient").hidden = true;
       $("sheet-actions").classList.remove("single");
       $("sheet-view").hidden = false;
       $("sheet-view").textContent = "Cancel";
@@ -1533,6 +1589,12 @@
       openPass(card.dataset.id);
     };
 
+    $("ticket-type").onchange = () => {
+      const custom = $("ticket-type").value === "custom";
+      $("custom-type-field").hidden = !custom;
+      if (custom) $("custom-type").focus();
+    };
+
     $("create-form").poster.onchange = async (event) => {
       const file = event.target.files[0];
       if (!file) return;
@@ -1562,6 +1624,10 @@
         error.textContent = "End time has to be after the start time.";
         return;
       }
+      if (data.type === "custom" && !String(data.customType || "").trim()) {
+        error.textContent = "Write a custom ticket type, or choose one from the list.";
+        return;
+      }
       const existing = state.editingId ? findEvent(state.editingId) : null;
       const ev = {
         id: existing ? existing.id : uid(),
@@ -1573,7 +1639,7 @@
         start: start.toISOString(),
         end: end.toISOString(),
         venue: data.venue.trim(),
-        type: data.type.trim() || "General Admission",
+        type: chosenType(data) || "Standard",
         qty: Math.max(1, Number(data.qty) || 1),
         orderNo: existing ? existing.orderNo : orderNo(data.title, data.date),
         ticketNo: existing ? existing.ticketNo : ticketNo(data.title, data.date),
@@ -1600,7 +1666,7 @@
       render();
       openSend(ev, {
         title: "Saved to Upcoming",
-        copy: `Send the confirmation for ${ev.attendee}. You can use any email address.`,
+        copy: `Send the confirmation for ${ev.attendee}. You can use any name and email address.`,
         showView: true
       });
       $("sheet-view").onclick = () => openPass(ev.id);
