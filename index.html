@@ -254,6 +254,32 @@
     }
 
     .plain strong { display: block; color: var(--ink); font-size: 20px; margin-bottom: 8px; }
+    .plain .save { width: 100%; margin: 18px 0 0; }
+
+    .manage-list { flex: 1; overflow: auto; padding: 12px 0 28px; }
+    .manage-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 16px 12px;
+      padding: 14px;
+      border: 1px solid #f0f0f0;
+      border-radius: 14px;
+    }
+    .manage-row strong { display: block; font-size: 16px; letter-spacing: -0.02em; }
+    .manage-row p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.35; }
+    .manage-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
+    .manage-actions button {
+      border: 0;
+      background: none;
+      padding: 0;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .manage-actions .edit { color: var(--orange); }
+    .manage-actions .delete { color: #d92d20; }
 
     /* tab bar */
     .tabbar {
@@ -264,7 +290,8 @@
     }
 
     .phone[data-screen="create"] .tabbar,
-    .phone[data-screen="pass"] .tabbar { display: none; }
+    .phone[data-screen="pass"] .tabbar,
+    .phone[data-screen="manage"] .tabbar { display: none; }
 
     .tabs-nav {
       display: grid;
@@ -443,6 +470,8 @@
 
     .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .sheet-actions .save { width: 100%; margin: 0; }
+    .sheet .field { margin: 0 0 16px; }
+    .sheet-actions.single { grid-template-columns: 1fr; }
 
     /* ticket pass */
     .pass-scroll {
@@ -567,7 +596,7 @@
     <section class="view" id="view-create">
       <header class="subbar">
         <button class="back" type="button" id="create-back" aria-label="Back">‹</button>
-        <strong>New ticket</strong>
+        <strong id="create-title">New ticket</strong>
         <span style="width:24px"></span>
       </header>
       <form class="form" id="create-form">
@@ -591,7 +620,7 @@
           <input name="poster" type="file" accept="image/*">
         </label>
         <p class="error" id="form-error"></p>
-        <button class="save" type="submit">Save</button>
+        <button class="save" type="submit" id="create-save">Save</button>
       </form>
     </section>
 
@@ -602,6 +631,15 @@
         <button class="text-btn" type="button" id="pass-send">Send</button>
       </header>
       <div class="pass-scroll" id="pass-scroll"></div>
+    </section>
+
+    <section class="view" id="view-manage">
+      <header class="subbar">
+        <button class="back" type="button" id="manage-back" aria-label="Back">‹</button>
+        <strong>Manage tickets</strong>
+        <span style="width:24px"></span>
+      </header>
+      <div class="manage-list" id="manage-list"></div>
     </section>
 
     <nav class="tabbar">
@@ -630,7 +668,11 @@
       <div class="sheet" role="dialog" aria-labelledby="sheet-title">
         <h2 id="sheet-title">Saved to Upcoming</h2>
         <p id="sheet-copy"></p>
-        <div class="sheet-actions">
+        <label class="field" id="sheet-email-field" hidden>
+          <span>Send to</span>
+          <input id="sheet-email" type="email" autocomplete="email" placeholder="name@email.com">
+        </label>
+        <div class="sheet-actions" id="sheet-actions">
           <button class="save ghost" type="button" id="sheet-view">View ticket</button>
           <button class="save" type="button" id="sheet-send">Send email</button>
         </div>
@@ -651,14 +693,27 @@
       query: "",
       screen: "main",
       activeId: null,
+      editingId: null,
       poster: ""
     };
 
     const $ = (id) => document.getElementById(id);
 
     function load() {
-      try { return JSON.parse(localStorage.getItem(KEY) || "[]"); }
-      catch (e) { return []; }
+      let events;
+      try { events = JSON.parse(localStorage.getItem(KEY) || "[]"); }
+      catch (e) { events = []; }
+      let dirty = false;
+      for (const ev of events) {
+        if (!ev.orderNo && ev.title && ev.date) {
+          ev.orderNo = orderNo(ev.title, ev.date);
+          dirty = true;
+        }
+      }
+      if (dirty) {
+        try { localStorage.setItem(KEY, JSON.stringify(events)); } catch (e) {}
+      }
+      return events;
     }
 
     function saveAll(events) {
@@ -722,14 +777,34 @@
       return `ends in ${unit(mins, "minute")}`;
     }
 
-    function ticketNo(title, dateStr) {
-      const words = title.toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+    function eventCode(title) {
+      const words = String(title || "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
       let code = (words[0] || "TIX").slice(0, 3);
       if (code.length < 3 && words[1]) code = (code + words[1]).slice(0, 3);
-      code = code.padEnd(3, "X");
-      const [, m, d] = dateStr.split("-");
-      const rand = String(Math.floor(100 + Math.random() * 900));
-      return `TIX-${code}-${m}${d}-${rand}`;
+      return code.padEnd(3, "X");
+    }
+
+    function ticketNo(title, dateStr) {
+      const [, m = "00", d = "00"] = String(dateStr || "").split("-");
+      return `TIX-${eventCode(title)}-${m}${d}-${Math.floor(100 + Math.random() * 900)}`;
+    }
+
+    function orderNo(title, dateStr) {
+      const [, m = "00", d = "00"] = String(dateStr || "").split("-");
+      return `ORD-${eventCode(title)}-${m}${d}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    function timeInLagos(iso) {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TZ
+      }).formatToParts(new Date(iso));
+      const hour = parts.find((part) => part.type === "hour")?.value || "19";
+      const minute = parts.find((part) => part.type === "minute")?.value || "00";
+      return `${hour}:${minute}`;
+    }
+
+    function validEmail(value) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
     }
 
     function qrDataURL(text) {
@@ -790,7 +865,7 @@
 
     function bagSVG() {
       const logo = window.TIX_LOGO;
-      return `<svg viewBox="0 0 180 168" aria-hidden="true">
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 168" aria-hidden="true">
         <defs><filter id="toWhite" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter></defs>
         <rect x="86" y="8" width="24" height="40" rx="2" fill="#F6E7A2" transform="rotate(7 98 28)"/>
         <rect x="34" y="22" width="42" height="52" rx="2.5" fill="#F7B496" transform="rotate(-18 55 48)"/>
@@ -808,7 +883,7 @@
       </svg>`;
     }
 
-    const BARCODE = `<svg viewBox="0 0 32 100" preserveAspectRatio="none"><rect x="0" y="0" width="2" height="100" fill="#111"/><rect x="3" y="0" width="1" height="100" fill="#111"/><rect x="5" y="0" width="3" height="100" fill="#111"/><rect x="9" y="0" width="1" height="100" fill="#111"/><rect x="12" y="0" width="2" height="100" fill="#111"/><rect x="15" y="0" width="1" height="100" fill="#111"/><rect x="17" y="0" width="4" height="100" fill="#111"/><rect x="22" y="0" width="1" height="100" fill="#111"/><rect x="24" y="0" width="2" height="100" fill="#111"/><rect x="28" y="0" width="1" height="100" fill="#111"/><rect x="30" y="0" width="2" height="100" fill="#111"/></svg>`;
+    const BARCODE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 100" preserveAspectRatio="none"><rect x="0" y="0" width="2" height="100" fill="#111"/><rect x="3" y="0" width="1" height="100" fill="#111"/><rect x="5" y="0" width="3" height="100" fill="#111"/><rect x="9" y="0" width="1" height="100" fill="#111"/><rect x="12" y="0" width="2" height="100" fill="#111"/><rect x="15" y="0" width="1" height="100" fill="#111"/><rect x="17" y="0" width="4" height="100" fill="#111"/><rect x="22" y="0" width="1" height="100" fill="#111"/><rect x="24" y="0" width="2" height="100" fill="#111"/><rect x="28" y="0" width="1" height="100" fill="#111"/><rect x="30" y="0" width="2" height="100" fill="#111"/></svg>`;
 
     function ticketMarkup(ev, opts = {}) {
       const name = firstName(ev.attendee);
@@ -819,7 +894,8 @@
       const type = esc(ev.type);
       const shortType = esc(ev.type.split(" / ")[0]);
       const no = esc(ev.ticketNo);
-      const qr = qrDataURL(`${ev.ticketNo}|${ev.title}|${ev.email}`);
+      const order = esc(ev.orderNo || "");
+      const qr = qrDataURL(`${ev.orderNo}|${ev.ticketNo}|${ev.title}|${ev.email}`);
       const remove = opts.remove ? `<button class="remove" type="button" id="remove-ticket">Remove ticket</button>` : "";
       return `
         <header class="hero">
@@ -846,7 +922,7 @@
               </div>
               <div class="grid-2">
                 <div><p class="label">Ticket Type</p><p class="value">${type}</p></div>
-                <div><p class="label">Status</p><p class="value">No. ${no}</p></div>
+                <div><p class="label">Order</p><p class="value">${order}</p></div>
               </div>
             </div>
             <div class="perf" aria-hidden="true"><span class="notch left"></span><span class="rule"></span><span class="notch right"></span></div>
@@ -868,37 +944,267 @@
               </div>
             </div>
           </article>
-          <footer class="note"><strong>tix.africa</strong><p>Please arrive early. Present this pass on your mobile device at the entrance gates. Non-transferable.</p></footer>
+          <footer class="note"><strong>tix.africa</strong><p>Please arrive early. Present this pass on your mobile device at the entrance gates.</p></footer>
           ${remove}
         </main>`;
     }
 
-    function emailDocument(ev) {
-      const css = $("pass-css").textContent;
-      return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tix: Your tickets for ${esc(ev.title)}</title><style>body{margin:0;background:#FEF3ED}${css}</style></head><body><div class="pass-root">${ticketMarkup(ev)}</div></body></html>`;
+    function svgToPng(svg, width, height) {
+      const sized = svg.includes("xmlns=")
+        ? svg.replace("<svg ", `<svg width="${width}" height="${height}" `)
+        : svg.replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" `);
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(new Blob([sized], { type: "image/svg+xml;charset=utf-8" }));
+        const img = new Image();
+        img.onload = () => {
+          const scale = 3;
+          const canvas = document.createElement("canvas");
+          canvas.width = width * scale;
+          canvas.height = height * scale;
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL("image/png"));
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Could not draw the ticket artwork."));
+        };
+        img.src = url;
+      });
     }
 
-    async function sendEmail(ev, button) {
+    function qrWithMark(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          ctx.font = "800 36px Arial, sans-serif";
+          const boxW = ctx.measureText("tix").width + 18;
+          const boxH = 32;
+          const x = (canvas.width - boxW) / 2;
+          const y = (canvas.height - boxH) / 2;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(x, y, boxW, boxH);
+          ctx.fillStyle = "#111111";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("tix", canvas.width / 2, canvas.height / 2 + 1);
+          resolve(canvas.toDataURL("image/png"));
+        };
+        img.onerror = () => reject(new Error("Could not draw the ticket QR code."));
+        img.src = dataUrl;
+      });
+    }
+
+    function scanLabelPng() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 36;
+      canvas.height = 280;
+      const ctx = canvas.getContext("2d");
+      ctx.translate(18, 140);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = "#9A9A9A";
+      ctx.font = "600 18px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("SCAN FOR ENTRY", 0, 0);
+      return canvas.toDataURL("image/png");
+    }
+
+    function checkPng() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 32;
+      canvas.height = 32;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#22C55E";
+      ctx.beginPath();
+      ctx.arc(16, 16, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(9, 16.4);
+      ctx.lineTo(14, 21);
+      ctx.lineTo(23, 11.4);
+      ctx.stroke();
+      return canvas.toDataURL("image/png");
+    }
+
+    function emailField(label, value, compact) {
+      const labelSize = compact ? "10px" : "12px";
+      const valueSize = compact ? "12px" : "14px";
+      const valueLine = compact ? "15px" : "18px";
+      return `<div style="font-family:Avenir,Arial,sans-serif;font-size:${labelSize};line-height:14px;color:#8E8E8E;font-weight:500;">${label}</div><div style="font-family:Avenir,Arial,sans-serif;font-size:${valueSize};line-height:${valueLine};color:#161616;font-weight:700;padding-top:3px;">${value}</div>`;
+    }
+
+    async function emailDocument(ev) {
+      const name = esc(firstName(ev.attendee));
+      const title = esc(ev.title.toUpperCase());
+      const when = esc(passDate(ev.start));
+      const doors = esc(clock(ev.date, ev.doors));
+      const venue = esc(ev.venue);
+      const type = esc(ev.type);
+      const shortType = esc(ev.type.split(" / ")[0]);
+      const no = esc(ev.ticketNo);
+      const order = esc(ev.orderNo || "");
+      const [bag, qr, barcode] = await Promise.all([
+        svgToPng(bagSVG(), 180, 168),
+        qrWithMark(qrDataURL(`${ev.orderNo}|${ev.ticketNo}|${ev.title}|${ev.email}`)),
+        svgToPng(BARCODE, 32, 118)
+      ]);
+      const scan = scanLabelPng();
+      const check = checkPng();
+      const font = "Avenir,Arial,sans-serif";
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tix: Your tickets for ${esc(ev.title)}</title></head><body style="margin:0;padding:0;background:#FEF3ED;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FEF3ED;border-collapse:collapse;">
+  <tr><td align="center" style="padding:0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:430px;width:100%;border-collapse:collapse;background:#FEF3ED;">
+      <tr><td align="center" bgcolor="#1D1D1D" style="background:#1D1D1D;padding:20px 14px 14px;">
+        <img src="${window.TIX_LOGO}" width="108" alt="tix.africa" style="display:block;width:108px;height:auto;margin:0 auto;border:0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:16px;background:#111111;border-radius:20px;">
+          <tr><td align="center" bgcolor="#111111" style="background:#111111;border-radius:20px;padding:20px 14px 18px;">
+            <img src="${bag}" width="118" alt="" style="display:block;width:118px;height:auto;margin:0 auto 10px;border:0;">
+            <div style="font-family:${font};font-size:26px;line-height:30px;font-weight:800;color:#ffffff;letter-spacing:-0.03em;">${name}, you’re in!</div>
+            <div style="font-family:${font};font-size:14px;line-height:19px;font-weight:500;color:#ffffff;padding-top:8px;">Your tickets for <span style="color:#FC6435;font-weight:700;">${title}</span> are confirmed.</div>
+          </td></tr>
+        </table>
+      </td></tr>
+      <tr><td style="padding:12px 12px 20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;background:#ffffff;border-radius:16px;">
+          <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px 16px 0 0;padding:16px 14px 0;">
+            <div style="font-family:${font};font-size:12px;line-height:16px;color:#8E8E8E;font-weight:500;">Event Title</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:3px;">
+              <tr>
+                <td valign="top" style="font-family:${font};font-size:18px;line-height:22px;font-weight:800;color:#111111;letter-spacing:-0.03em;padding:0 8px 0 0;">
+                  <span style="border-bottom:4px solid #FF8C38;padding-bottom:1px;">${title}</span>
+                </td>
+                <td valign="top" align="right" width="108" style="width:108px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="right" style="border-collapse:collapse;background:#D8F8E4;border-radius:7px;">
+                    <tr><td bgcolor="#D8F8E4" style="background:#D8F8E4;border-radius:7px;padding:5px 7px;font-family:${font};font-size:10px;line-height:12px;font-weight:700;letter-spacing:0.04em;color:#16A34A;">
+                      <img src="${check}" width="12" height="12" alt="" style="display:inline-block;width:12px;height:12px;vertical-align:middle;border:0;margin-right:4px;">CONFIRMED
+                    </td></tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+            <div style="padding-top:14px;">${emailField("Attendee", esc(ev.attendee))}</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:14px;">
+              <tr>
+                <td width="38%" valign="top" style="width:38%;padding-right:8px;">${emailField("Date", when)}</td>
+                <td width="28%" valign="top" style="width:28%;padding-right:8px;">${emailField("Doors Open", doors)}</td>
+                <td width="34%" valign="top" style="width:34%;">${emailField("Venue", venue)}</td>
+              </tr>
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:14px;">
+              <tr>
+                <td width="55%" valign="top" style="width:55%;padding-right:8px;">${emailField("Ticket Type", type)}</td>
+                <td width="45%" valign="top" style="width:45%;">${emailField("Order", order)}</td>
+              </tr>
+            </table>
+          </td></tr>
+          <tr><td style="padding:10px 0 4px;background:#ffffff;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+              <tr>
+                <td width="18" height="18" bgcolor="#FEF3ED" style="width:18px;height:18px;background:#FEF3ED;border-radius:50%;font-size:0;line-height:0;">&nbsp;</td>
+                <td bgcolor="#ffffff" style="background:#ffffff;border-top:2px dashed #D2D2D2;font-size:0;line-height:0;">&nbsp;</td>
+                <td width="18" height="18" bgcolor="#FEF3ED" style="width:18px;height:18px;background:#FEF3ED;border-radius:50%;font-size:0;line-height:0;">&nbsp;</td>
+              </tr>
+            </table>
+          </td></tr>
+          <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 16px 16px;padding:2px 0 14px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+              <tr>
+                <td width="32%" valign="top" style="width:32%;padding:0 6px 0 12px;">
+                  <div style="padding-bottom:10px;">${emailField("Attendee", esc(ev.attendee), true)}</div>
+                  <div style="padding-bottom:10px;">${emailField("Date", when, true)}</div>
+                  <div>${emailField("Ticket Type", shortType, true)}</div>
+                </td>
+                <td width="38%" valign="middle" align="center" style="width:38%;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="border-collapse:collapse;">
+                    <tr>
+                      <td valign="middle"><img src="${qr}" width="110" height="110" alt="Ticket QR code" style="display:block;width:110px;height:110px;border:0;"></td>
+                      <td width="6" style="width:6px;font-size:0;">&nbsp;</td>
+                      <td valign="middle"><img src="${barcode}" width="12" height="110" alt="" style="display:block;width:12px;height:110px;border:0;"></td>
+                      <td width="4" style="width:4px;font-size:0;">&nbsp;</td>
+                      <td valign="middle"><img src="${scan}" width="14" height="110" alt="Scan for entry" style="display:block;width:14px;height:110px;border:0;"></td>
+                    </tr>
+                  </table>
+                </td>
+                <td width="30%" valign="top" style="width:30%;padding:0 12px 0 8px;border-left:2px dashed #D2D2D2;">
+                  <div style="padding-bottom:10px;">${emailField("Attendee", esc(ev.attendee), true)}</div>
+                  <div style="padding-bottom:10px;">${emailField("Time", `Doors Open ${doors}`, true)}</div>
+                  <div>${emailField("Ticket", no, true)}</div>
+                </td>
+              </tr>
+            </table>
+          </td></tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:12px;background:#FFF9F6;border:1px solid #E8D6CC;border-radius:14px;">
+          <tr><td align="center" bgcolor="#FFF9F6" style="background:#FFF9F6;border-radius:14px;padding:12px 12px 13px;">
+            <div style="font-family:${font};font-size:15px;line-height:18px;font-weight:800;color:#141414;">tix.africa</div>
+            <div style="font-family:${font};font-size:12px;line-height:17px;font-weight:500;color:#8A8A8A;padding-top:4px;">Please arrive early. Present this pass on your mobile device at the entrance gates.</div>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
+    }
+
+    function openSend(ev, options = {}) {
+      const fresh = findEvent(ev.id) || ev;
+      $("sheet-title").textContent = options.title || "Send ticket";
+      $("sheet-copy").textContent = options.copy || "Enter the address that should receive this pass. Each send creates a new order number and ticket number.";
+      $("sheet-email-field").hidden = false;
+      $("sheet-email").value = fresh.email || "";
+      $("sheet-actions").classList.toggle("single", !options.showView);
+      $("sheet-view").hidden = !options.showView;
+      $("sheet-view").textContent = "View ticket";
+      $("sheet-send").disabled = false;
+      $("sheet-send").textContent = "Send email";
+      $("sheet-send").onclick = () => sendEmail(fresh, $("sheet-send"), $("sheet-email").value);
+      $("backdrop").hidden = false;
+      $("sheet-email").focus();
+    }
+
+    async function sendEmail(ev, button, to) {
+      const recipient = String(to || "").trim();
+      if (!validEmail(recipient)) {
+        $("sheet-copy").textContent = "Enter a valid email address.";
+        $("sheet-email-field").hidden = false;
+        return;
+      }
       const label = button ? button.textContent : "Send email";
       if (button) {
         button.disabled = true;
         button.textContent = "Sending…";
       }
       try {
+        ev.orderNo = orderNo(ev.title, ev.date);
+        ev.ticketNo = ticketNo(ev.title, ev.date);
+        saveAll(load().map((item) => item.id === ev.id ? { ...item, orderNo: ev.orderNo, ticketNo: ev.ticketNo } : item));
+        if (state.screen === "pass" && state.activeId === ev.id) render();
         const res = await fetch("/api/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            to: ev.email,
+            to: recipient,
             subject: `Tix: Your tickets for ${ev.title}`,
-            html: emailDocument(ev)
+            html: await emailDocument(ev)
           })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Could not send the email.");
         if (!$("backdrop").hidden) {
           $("sheet-title").textContent = "Email sent";
-          $("sheet-copy").textContent = `Confirmation sent to ${ev.email}.`;
+          $("sheet-copy").textContent = `Confirmation sent to ${recipient}. Order ${ev.orderNo}. Ticket ${ev.ticketNo}.`;
         }
         if (button) button.textContent = "Sent";
       } catch (err) {
@@ -962,7 +1268,8 @@
       const phone = $("phone");
       phone.dataset.screen = state.screen;
       document.querySelectorAll(".view").forEach((el) => el.classList.remove("on"));
-      $(state.screen === "main" ? "view-main" : state.screen === "create" ? "view-create" : "view-pass").classList.add("on");
+      const screens = { main: "view-main", create: "view-create", pass: "view-pass", manage: "view-manage" };
+      $(screens[state.screen] || "view-main").classList.add("on");
 
       document.querySelectorAll(".nav-btn").forEach((btn) => {
         btn.classList.toggle("on", btn.dataset.tab === state.tab);
@@ -989,6 +1296,11 @@
         return;
       }
 
+      if (state.screen === "manage") {
+        renderManage();
+        return;
+      }
+
       if (state.screen !== "main") return;
 
       const list = $("list");
@@ -997,7 +1309,11 @@
         list.innerHTML = `<div class="plain"><strong>Discover</strong>Events you can attend will show up here. Tickets you create stay under Tickets.</div>`;
       } else if (state.tab === "profile") {
         const events = load();
-        list.innerHTML = `<div class="plain"><strong>Profile</strong>Tickets you create are saved on this device.<br>${events.length} ticket${events.length === 1 ? "" : "s"} saved.</div>`;
+        list.innerHTML = `<div class="plain">Tickets you create are saved on this device.<br>${events.length} ticket${events.length === 1 ? "" : "s"} saved.<button class="save" type="button" id="manage-open">Manage tickets</button></div>`;
+        $("manage-open").onclick = () => {
+          state.screen = "manage";
+          render();
+        };
       } else if (state.tab === "search") {
         const events = state.query.trim() ? visibleEvents() : [];
         list.innerHTML = state.query.trim()
@@ -1022,10 +1338,32 @@
       render();
     }
 
+    function renderManage() {
+      const events = load().slice().sort((a, b) => new Date(a.start) - new Date(b.start));
+      const list = $("manage-list");
+      if (!events.length) {
+        list.innerHTML = `<div class="empty"><p>No tickets to manage yet.</p></div>`;
+        return;
+      }
+      list.innerHTML = events.map((ev) => `<article class="manage-row">
+        <div>
+          <strong>${esc(ev.title)}</strong>
+          <p>${esc(ev.attendee)} · ${esc(listWhen(ev.start))}</p>
+        </div>
+        <div class="manage-actions">
+          <button class="edit" type="button" data-edit="${esc(ev.id)}">Edit</button>
+          <button class="delete" type="button" data-delete="${esc(ev.id)}">Delete</button>
+        </div>
+      </article>`).join("");
+    }
+
     function openCreate() {
       const form = $("create-form");
       form.reset();
+      state.editingId = null;
       state.poster = "";
+      $("create-title").textContent = "New ticket";
+      $("create-save").textContent = "Save";
       $("poster-preview").hidden = true;
       $("upload-label").textContent = "Add event image";
       $("form-error").textContent = "";
@@ -1039,6 +1377,60 @@
       form.qty.value = "1";
       state.screen = "create";
       render();
+    }
+
+    function openEdit(id) {
+      const ev = findEvent(id);
+      if (!ev) return;
+      state.editingId = id;
+      state.poster = ev.poster || "";
+      const form = $("create-form");
+      form.reset();
+      form.poster.value = "";
+      form.title.value = ev.title;
+      form.attendee.value = ev.attendee;
+      form.email.value = ev.email;
+      form.date.value = ev.date;
+      form.doors.value = ev.doors;
+      form.start.value = timeInLagos(ev.start);
+      form.end.value = timeInLagos(ev.end);
+      form.venue.value = ev.venue;
+      form.type.value = ev.type;
+      form.qty.value = ev.qty;
+      $("create-title").textContent = "Edit ticket";
+      $("create-save").textContent = "Update";
+      $("form-error").textContent = "";
+      const preview = $("poster-preview");
+      if (ev.poster) {
+        preview.src = ev.poster;
+        preview.hidden = false;
+        $("upload-label").textContent = "Change image";
+      } else {
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        $("upload-label").textContent = "Add event image";
+      }
+      state.screen = "create";
+      render();
+    }
+
+    function confirmDelete(ev) {
+      $("sheet-title").textContent = "Delete ticket";
+      $("sheet-copy").textContent = `Delete ${ev.title} for ${ev.attendee}? This removes it from this device.`;
+      $("sheet-email-field").hidden = true;
+      $("sheet-actions").classList.remove("single");
+      $("sheet-view").hidden = false;
+      $("sheet-view").textContent = "Cancel";
+      $("sheet-view").onclick = () => { $("backdrop").hidden = true; };
+      $("sheet-send").disabled = false;
+      $("sheet-send").textContent = "Delete";
+      $("sheet-send").onclick = () => {
+        saveAll(load().filter((item) => item.id !== ev.id));
+        if (state.activeId === ev.id) state.activeId = null;
+        $("backdrop").hidden = true;
+        render();
+      };
+      $("backdrop").hidden = false;
     }
 
     function openPass(id) {
@@ -1059,11 +1451,31 @@
     }
 
     $("create-btn").onclick = openCreate;
-    $("create-back").onclick = showMain;
+    $("create-back").onclick = () => {
+      if (state.editingId) {
+        state.editingId = null;
+        state.screen = "manage";
+        render();
+        return;
+      }
+      showMain();
+    };
+    $("manage-back").onclick = showMain;
     $("pass-back").onclick = showMain;
     $("pass-send").onclick = () => {
       const ev = findEvent(state.activeId);
-      if (ev) sendEmail(ev, $("pass-send"));
+      if (ev) openSend(ev);
+    };
+    $("manage-list").onclick = (event) => {
+      const edit = event.target.closest("[data-edit]");
+      if (edit) {
+        openEdit(edit.dataset.edit);
+        return;
+      }
+      const del = event.target.closest("[data-delete]");
+      if (!del) return;
+      const ev = findEvent(del.dataset.delete);
+      if (ev) confirmDelete(ev);
     };
 
     document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -1140,7 +1552,7 @@
         error.textContent = "Add the event, attendee, email, and venue.";
         return;
       }
-      if (!data.email.includes("@")) {
+      if (!validEmail(data.email)) {
         error.textContent = "Enter a valid email address.";
         return;
       }
@@ -1150,8 +1562,9 @@
         error.textContent = "End time has to be after the start time.";
         return;
       }
+      const existing = state.editingId ? findEvent(state.editingId) : null;
       const ev = {
-        id: uid(),
+        id: existing ? existing.id : uid(),
         title: data.title.trim(),
         attendee: data.attendee.trim(),
         email: data.email.trim(),
@@ -1162,30 +1575,35 @@
         venue: data.venue.trim(),
         type: data.type.trim() || "General Admission",
         qty: Math.max(1, Number(data.qty) || 1),
-        ticketNo: ticketNo(data.title, data.date),
-        poster: state.poster || generatedPoster(data.title.trim())
+        orderNo: existing ? existing.orderNo : orderNo(data.title, data.date),
+        ticketNo: existing ? existing.ticketNo : ticketNo(data.title, data.date),
+        poster: state.poster || (existing && existing.poster) || generatedPoster(data.title.trim())
       };
-      const events = load();
+      const events = load().filter((item) => item.id !== ev.id);
       events.push(ev);
       try {
         saveAll(events);
       } catch (err) {
         ev.poster = generatedPoster(ev.title);
-        events[events.length - 1] = ev;
-        saveAll(events);
+        saveAll(load().filter((item) => item.id !== ev.id).concat(ev));
+      }
+      if (existing) {
+        state.editingId = null;
+        state.screen = "manage";
+        render();
+        return;
       }
       state.segment = "upcoming";
       state.tab = "tickets";
       state.activeId = ev.id;
       state.screen = "main";
-      $("sheet-title").textContent = "Saved to Upcoming";
-      $("sheet-copy").textContent = `Send the confirmation for ${ev.attendee} to ${ev.email}.`;
-      $("sheet-send").disabled = false;
-      $("sheet-send").textContent = "Send email";
-      $("backdrop").hidden = false;
-      $("sheet-view").onclick = () => openPass(ev.id);
-      $("sheet-send").onclick = () => sendEmail(ev, $("sheet-send"));
       render();
+      openSend(ev, {
+        title: "Saved to Upcoming",
+        copy: `Send the confirmation for ${ev.attendee}. You can use any email address.`,
+        showView: true
+      });
+      $("sheet-view").onclick = () => openPass(ev.id);
     };
 
     $("backdrop").onclick = (event) => {
