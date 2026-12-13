@@ -279,6 +279,7 @@
       cursor: pointer;
     }
     .manage-actions .edit { color: var(--orange); }
+    .manage-actions .cancel { color: #b42318; }
     .manage-actions .delete { color: #d92d20; }
 
     /* tab bar */
@@ -479,10 +480,13 @@
       line-height: 1.4;
     }
 
+    .sheet { max-height: 88%; overflow: auto; }
     .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .sheet-actions .save { width: 100%; margin: 0; }
     .sheet .field { margin: 0 0 16px; }
     .sheet-actions.single { grid-template-columns: 1fr; }
+    .pass-actions { display: flex; align-items: center; gap: 14px; }
+    .text-btn.danger { color: #b42318; }
 
     /* ticket pass */
     .pass-scroll {
@@ -522,6 +526,7 @@
       padding: 5px 7px; border-radius: 7px;
     }
     .pass-root .badge svg { width: 12px; height: 12px; }
+    .pass-root .badge.bad { background: #FDECEC; color: #B42318; }
     .pass-root .block { margin-top: 14px; }
     .pass-root .value { margin: 0; color: #161616; font-size: 14px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
     .pass-root .grid-3 { display: grid; grid-template-columns: 1.15fr 0.9fr 1fr; gap: 8px; margin-top: 14px; }
@@ -657,7 +662,10 @@
       <header class="subbar">
         <button class="back" type="button" id="pass-back" aria-label="Back">‹</button>
         <strong>Ticket</strong>
-        <button class="text-btn" type="button" id="pass-send">Send</button>
+        <span class="pass-actions">
+          <button class="text-btn danger" type="button" id="pass-cancel">Cancel</button>
+          <button class="text-btn" type="button" id="pass-send">Send</button>
+        </span>
       </header>
       <div class="pass-scroll" id="pass-scroll"></div>
     </section>
@@ -699,12 +707,22 @@
         <p id="sheet-copy"></p>
         <div id="sheet-recipient" hidden>
           <label class="field" id="sheet-name-field">
-            <span>Name</span>
+            <span id="sheet-name-label">Name</span>
             <input id="sheet-name" type="text" autocomplete="name" placeholder="Ayo">
           </label>
           <label class="field" id="sheet-email-field">
             <span>Send to</span>
             <input id="sheet-email" type="email" autocomplete="email" placeholder="name@email.com">
+          </label>
+        </div>
+        <div id="sheet-cancel" hidden>
+          <label class="field">
+            <span>Your name</span>
+            <input id="sheet-sender" type="text" autocomplete="name" placeholder="Ada">
+          </label>
+          <label class="field">
+            <span>Cancellation reason</span>
+            <textarea id="sheet-reason" placeholder="The show has been moved, so this ticket is cancelled."></textarea>
           </label>
         </div>
         <div class="sheet-actions" id="sheet-actions">
@@ -952,13 +970,23 @@
       const order = esc(ev.orderNo || "");
       const qr = ticketQr(ev);
       const remove = opts.remove ? `<button class="remove" type="button" id="remove-ticket">Remove ticket</button>` : "";
+      const badge = ev.cancelled
+        ? `<span class="badge bad">CANCELLED</span>`
+        : `<span class="badge"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#22C55E"/><path d="M4.6 8.15 L7 10.45 L11.5 5.7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>CONFIRMED</span>`;
+      const headline = ev.cancelled ? `${esc(name)}, this ticket is cancelled.` : `${esc(name)}, you’re in!`;
+      const subline = ev.cancelled
+        ? `This pass is no longer valid for entry.`
+        : `Your tickets for <em>${title}</em> are confirmed.`;
+      const footer = ev.cancelled
+        ? `Cancelled by ${esc(ev.cancelledBy || "the sender")}. ${esc(ev.cancelReason || "")}`
+        : `Please arrive early. Present this pass on your mobile device at the entrance gates.`;
       return `
         <header class="hero">
           <img class="logo" src="${window.TIX_LOGO}" alt="tix.africa">
           <div class="hero-card">
             <div class="bag">${bagSVG()}</div>
-            <h1>${esc(name)}, you’re in!</h1>
-            <p class="sub">Your tickets for <em>${title}</em> are confirmed.</p>
+            <h1>${headline}</h1>
+            <p class="sub">${subline}</p>
           </div>
         </header>
         <main class="sheet">
@@ -967,7 +995,7 @@
               <p class="kicker">Event Title</p>
               <div class="title-row">
                 <h2 class="event-title">${title}</h2>
-                <span class="badge"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#22C55E"/><path d="M4.6 8.15 L7 10.45 L11.5 5.7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>CONFIRMED</span>
+                ${badge}
               </div>
               <div class="block"><p class="label">Attendee</p><p class="value">${esc(ev.attendee)}</p></div>
               <div class="grid-3">
@@ -999,7 +1027,7 @@
               </div>
             </div>
           </article>
-          <footer class="note"><strong>tix.africa</strong><p>Please arrive early. Present this pass on your mobile device at the entrance gates.</p></footer>
+          <footer class="note"><strong>tix.africa</strong><p>${footer}</p></footer>
           ${remove}
         </main>`;
     }
@@ -1215,6 +1243,75 @@
 </body></html>`;
     }
 
+    function cancellationDocument(ev, details) {
+      const name = esc(firstName(details.attendee));
+      const sender = esc(details.sender);
+      const title = esc(ev.title.toUpperCase());
+      const when = esc(passDate(ev.start));
+      const doors = esc(clock(ev.date, ev.doors));
+      const venue = esc(ev.venue);
+      const type = esc(ev.type);
+      const no = esc(ev.ticketNo);
+      const order = esc(ev.orderNo || "");
+      const reason = esc(details.reason);
+      const font = "Avenir,Arial,sans-serif";
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tix: Ticket ${no} has been cancelled</title></head><body style="margin:0;padding:0;background:#FEF3ED;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FEF3ED;border-collapse:collapse;">
+  <tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:430px;width:100%;border-collapse:collapse;background:#FEF3ED;">
+      <tr><td align="center" bgcolor="#1D1D1D" style="background:#1D1D1D;padding:20px 14px 18px;">
+        <img src="${window.TIX_LOGO}" width="108" alt="tix.africa" style="display:block;width:108px;height:auto;margin:0 auto 16px;border:0;">
+        <div style="font-family:${font};font-size:26px;line-height:30px;font-weight:800;color:#ffffff;letter-spacing:-0.03em;">${name}, your ticket has been cancelled.</div>
+        <div style="font-family:${font};font-size:14px;line-height:20px;font-weight:500;color:#ffffff;padding-top:10px;">${sender}, who sent you this pass, has cancelled it. Your ticket for <span style="color:#FC6435;font-weight:700;">${title}</span> is no longer valid for entry.</div>
+      </td></tr>
+      <tr><td style="padding:12px 12px 20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;background:#ffffff;border-radius:16px;">
+          <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px;padding:16px 14px;">
+            <div style="font-family:${font};font-size:12px;line-height:16px;color:#8E8E8E;font-weight:500;">Event Title</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:3px;">
+              <tr>
+                <td valign="top" style="font-family:${font};font-size:18px;line-height:22px;font-weight:800;color:#111111;padding:0 8px 0 0;">${title}</td>
+                <td valign="top" align="right" width="108" style="width:108px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="right" style="border-collapse:collapse;background:#FDECEC;border-radius:7px;">
+                    <tr><td bgcolor="#FDECEC" style="background:#FDECEC;border-radius:7px;padding:5px 7px;font-family:${font};font-size:10px;line-height:12px;font-weight:700;letter-spacing:0.04em;color:#B42318;">CANCELLED</td></tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+            <div style="padding-top:14px;">${emailField("Attendee", esc(details.attendee))}</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:14px;">
+              <tr>
+                <td width="38%" valign="top" style="width:38%;padding-right:8px;">${emailField("Date", when)}</td>
+                <td width="28%" valign="top" style="width:28%;padding-right:8px;">${emailField("Doors Open", doors)}</td>
+                <td width="34%" valign="top" style="width:34%;">${emailField("Venue", venue)}</td>
+              </tr>
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:14px;">
+              <tr>
+                <td width="55%" valign="top" style="width:55%;padding-right:8px;">${emailField("Ticket Type", type)}</td>
+                <td width="45%" valign="top" style="width:45%;">${emailField("Order", order)}</td>
+              </tr>
+            </table>
+            <div style="padding-top:14px;">${emailField("Ticket", no)}</div>
+            <div style="margin-top:16px;padding:12px;background:#FFF9F6;border:1px solid #E8D6CC;border-radius:12px;">
+              <div style="font-family:${font};font-size:12px;line-height:16px;color:#8E8E8E;font-weight:500;">Reason</div>
+              <div style="font-family:${font};font-size:14px;line-height:20px;color:#161616;font-weight:650;padding-top:4px;white-space:pre-wrap;">${reason}</div>
+            </div>
+          </td></tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:12px;background:#FFF9F6;border:1px solid #E8D6CC;border-radius:14px;">
+          <tr><td align="center" bgcolor="#FFF9F6" style="background:#FFF9F6;border-radius:14px;padding:12px 12px 13px;">
+            <div style="font-family:${font};font-size:15px;line-height:18px;font-weight:800;color:#141414;">tix.africa</div>
+            <div style="font-family:${font};font-size:12px;line-height:17px;font-weight:500;color:#8A8A8A;padding-top:4px;">This pass is no longer valid for entry.</div>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
+    }
+
     function setTicketType(value) {
       const known = TICKET_TYPES.includes(value);
       $("ticket-type").value = known ? value : "custom";
@@ -1232,6 +1329,8 @@
       $("sheet-title").textContent = options.title || "Send ticket";
       $("sheet-copy").textContent = options.copy || "Enter the name and address for this pass. Each send creates a new order number and ticket number.";
       $("sheet-recipient").hidden = false;
+      $("sheet-cancel").hidden = true;
+      $("sheet-name-label").textContent = "Name";
       $("sheet-name").value = fresh.attendee || "";
       $("sheet-email").value = fresh.email || "";
       $("sheet-actions").classList.toggle("single", !options.showView);
@@ -1303,6 +1402,105 @@
       }
     }
 
+    function openCancel(ev) {
+      const fresh = findEvent(ev.id) || ev;
+      let savedSender = "";
+      try { savedSender = localStorage.getItem("tix.senderName") || ""; } catch (e) {}
+      $("sheet-title").textContent = "Cancel ticket";
+      $("sheet-copy").textContent = fresh.cancelled
+        ? "This ticket is already cancelled. Send the notice again if the reason has changed."
+        : "The recipient will be told that you cancelled this pass. Add your name and the reason.";
+      $("sheet-recipient").hidden = false;
+      $("sheet-cancel").hidden = false;
+      $("sheet-name-label").textContent = "Recipient name";
+      $("sheet-name").value = fresh.attendee || "";
+      $("sheet-email").value = fresh.email || "";
+      $("sheet-sender").value = savedSender || fresh.cancelledBy || "";
+      $("sheet-reason").value = fresh.cancelReason || "";
+      $("sheet-actions").classList.remove("single");
+      $("sheet-view").hidden = false;
+      $("sheet-view").textContent = "Keep ticket";
+      $("sheet-view").onclick = () => { $("backdrop").hidden = true; };
+      $("sheet-send").disabled = false;
+      $("sheet-send").textContent = "Send cancellation";
+      $("sheet-send").onclick = () => sendCancellation(fresh, $("sheet-send"));
+      $("backdrop").hidden = false;
+      $("sheet-sender").focus();
+    }
+
+    async function sendCancellation(ev, button) {
+      const sender = $("sheet-sender").value.trim();
+      const recipientName = $("sheet-name").value.trim();
+      const recipient = $("sheet-email").value.trim();
+      const reason = $("sheet-reason").value.trim();
+      $("sheet-recipient").hidden = false;
+      $("sheet-cancel").hidden = false;
+      if (!sender) {
+        $("sheet-copy").textContent = "Enter your name. It appears in the email as the person who cancelled the pass.";
+        return;
+      }
+      if (!recipientName) {
+        $("sheet-copy").textContent = "Enter the recipient’s name.";
+        return;
+      }
+      if (!validEmail(recipient)) {
+        $("sheet-copy").textContent = "Enter a valid email address.";
+        return;
+      }
+      if (!reason) {
+        $("sheet-copy").textContent = "Add the reason for this cancellation.";
+        return;
+      }
+      const label = button ? button.textContent : "Send cancellation";
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Sending…";
+      }
+      try {
+        try { localStorage.setItem("tix.senderName", sender); } catch (e) {}
+        const res = await fetch("/api/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to: recipient,
+            subject: `Tix: Ticket ${ev.ticketNo} has been cancelled`,
+            html: cancellationDocument(ev, { sender, attendee: recipientName, reason })
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not send the email.");
+        saveAll(load().map((item) => item.id === ev.id ? {
+          ...item,
+          cancelled: true,
+          cancelledBy: sender,
+          cancelReason: reason,
+          cancelledAt: new Date().toISOString()
+        } : item));
+        if (!$("backdrop").hidden) {
+          $("sheet-title").textContent = "Cancellation sent";
+          $("sheet-copy").textContent = `Cancellation sent to ${recipientName} at ${recipient}.`;
+          $("sheet-cancel").hidden = true;
+          $("sheet-recipient").hidden = true;
+        }
+        if (button) button.textContent = "Sent";
+        if (state.screen === "pass" && state.activeId === ev.id) render();
+        if (state.screen === "manage") render();
+      } catch (err) {
+        const offline = err.message === "Failed to fetch";
+        const message = offline
+          ? "Open the deployed site, or run node server.mjs locally. Opening this file directly cannot reach Resend."
+          : err.message;
+        if (!$("backdrop").hidden) {
+          $("sheet-title").textContent = "Email not sent";
+          $("sheet-copy").textContent = message;
+        }
+        if (button) {
+          button.disabled = false;
+          button.textContent = label;
+        }
+      }
+    }
+
     function visibleEvents() {
       const now = Date.now();
       let events = load();
@@ -1324,9 +1522,11 @@
     function cardHTML(ev) {
       const qty = Number(ev.qty) || 1;
       const ending = endsIn(ev.end);
-      const countdown = ending
-        ? `<p class="ends">${esc(ending)}</p>`
-        : `<p class="ends done">Ended</p>`;
+      const countdown = ev.cancelled
+        ? `<p class="ends done">Cancelled</p>`
+        : ending
+          ? `<p class="ends">${esc(ending)}</p>`
+          : `<p class="ends done">Ended</p>`;
       return `<button class="card" type="button" data-id="${esc(ev.id)}">
         <div class="card-visual">
           <div class="rails"></div>
@@ -1430,6 +1630,7 @@
         </div>
         <div class="manage-actions">
           <button class="edit" type="button" data-edit="${esc(ev.id)}">Edit</button>
+          <button class="cancel" type="button" data-cancel="${esc(ev.id)}">Cancel</button>
           <button class="delete" type="button" data-delete="${esc(ev.id)}">Delete</button>
         </div>
       </article>`).join("");
@@ -1497,6 +1698,7 @@
       $("sheet-title").textContent = "Delete ticket";
       $("sheet-copy").textContent = `Delete ${ev.title} for ${ev.attendee}? This removes it from this device.`;
       $("sheet-recipient").hidden = true;
+      $("sheet-cancel").hidden = true;
       $("sheet-actions").classList.remove("single");
       $("sheet-view").hidden = false;
       $("sheet-view").textContent = "Cancel";
@@ -1545,10 +1747,20 @@
       const ev = findEvent(state.activeId);
       if (ev) openSend(ev);
     };
+    $("pass-cancel").onclick = () => {
+      const ev = findEvent(state.activeId);
+      if (ev) openCancel(ev);
+    };
     $("manage-list").onclick = (event) => {
       const edit = event.target.closest("[data-edit]");
       if (edit) {
         openEdit(edit.dataset.edit);
+        return;
+      }
+      const cancel = event.target.closest("[data-cancel]");
+      if (cancel) {
+        const ev = findEvent(cancel.dataset.cancel);
+        if (ev) openCancel(ev);
         return;
       }
       const del = event.target.closest("[data-delete]");
