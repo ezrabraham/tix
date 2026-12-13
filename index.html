@@ -722,7 +722,7 @@
           </label>
           <label class="field">
             <span>Cancellation reason</span>
-            <textarea id="sheet-reason" placeholder="The show has been moved, so this ticket is cancelled."></textarea>
+            <textarea id="sheet-reason" placeholder="Recipient did not make payment after transfer"></textarea>
           </label>
         </div>
         <div class="sheet-actions" id="sheet-actions">
@@ -1416,7 +1416,7 @@
       $("sheet-name").value = fresh.attendee || "";
       $("sheet-email").value = fresh.email || "";
       $("sheet-sender").value = savedSender || fresh.cancelledBy || "";
-      $("sheet-reason").value = fresh.cancelReason || "";
+      $("sheet-reason").value = fresh.cancelReason || "Recipient did not make payment after transfer";
       $("sheet-actions").classList.remove("single");
       $("sheet-view").hidden = false;
       $("sheet-view").textContent = "Keep ticket";
